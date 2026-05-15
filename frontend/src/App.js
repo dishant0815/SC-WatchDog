@@ -33,12 +33,18 @@ const SupplyChainDashboard = () => {
       data.alerts.forEach((risk, index) => {
         newAlerts.push({
           id: index,
-          level: 'CRITICAL', 
+          level: 'CRITICAL',
           type: risk.event,
           message: risk.headline,
           source: risk.source || 'Global News Feed',
-          url: risk.url, // New URL field
-          time: 'Live Feed'
+          url: risk.url,
+          time: 'Live Feed',
+          // Financial impact fields from the backend cost model
+          supplier: risk.supplier,
+          location: risk.location,
+          cost_estimate_usd: risk.cost_estimate_usd,
+          disruption_days: risk.disruption_days,
+          revenue_at_risk_daily: risk.revenue_at_risk_daily,
         });
 
         const supplierIndex = updatedSuppliers.findIndex(s => s.city === risk.location);
@@ -68,12 +74,24 @@ const SupplyChainDashboard = () => {
       const chennai = newSuppliers.find(s => s.city === 'Chennai');
       if (chennai) {
         chennai.status = 'danger';
+        // Same cost model as the backend, hardcoded for the offline simulation
+        // path so the dashboard still demonstrates financial impact when the
+        // Flask server is unreachable.
+        const sim_revenue_daily = 45000;
+        const sim_disruption_days = 14;
         newAlerts.push({
-          id: 1, level: 'CRITICAL', type: 'Natural Disaster',
-          message: `Heavy flooding reported in Chennai industrial corridor`, 
+          id: 1,
+          level: 'CRITICAL',
+          type: 'FLOOD',
+          message: `Heavy flooding reported in Chennai industrial corridor`,
           source: 'Simulated News Source',
           url: 'https://google.com',
-          time: 'Just now'
+          time: 'Just now',
+          supplier: 'FabExp Textiles',
+          location: 'Chennai',
+          cost_estimate_usd: sim_revenue_daily * sim_disruption_days,
+          disruption_days: sim_disruption_days,
+          revenue_at_risk_daily: sim_revenue_daily,
         });
       }
       setSuppliers(newSuppliers);
@@ -91,6 +109,17 @@ const SupplyChainDashboard = () => {
     if (type === 'Logistics') return <Anchor className="w-5 h-5 text-blue-500" />;
     return <Truck className="w-5 h-5 text-slate-400" />;
   };
+
+  // ----- Financial impact derived values -----
+  // Compact dollar formatter: $1.3M / $750K / $42K / $400.
+  const formatUSD = (n) => {
+    if (!Number.isFinite(n)) return '—';
+    if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
+    if (n >= 1_000) return `$${Math.round(n / 1_000)}K`;
+    return `$${n}`;
+  };
+  const totalExposure = alerts.reduce((sum, a) => sum + (a.cost_estimate_usd || 0), 0);
+  const suppliersAtRisk = suppliers.filter(s => s.status === 'danger').length;
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-800 flex flex-col relative overflow-hidden">
@@ -153,6 +182,41 @@ const SupplyChainDashboard = () => {
               <RefreshCw className={`w-4 h-4 ${scanning ? 'animate-spin' : ''}`} />
               {scanning ? 'Analyzing...' : 'Initiate Scan'}
             </button>
+          </div>
+        </div>
+
+        {/* ============ FINANCIAL IMPACT KPI ROW ============ */}
+        {/* Aggregate exposure across all active alerts. The headline number a */}
+        {/* procurement manager scans first thing in the morning. */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+          <div className={`p-5 rounded-2xl border shadow-md ${alerts.length === 0
+            ? 'bg-gradient-to-br from-emerald-50 to-teal-50 border-emerald-100'
+            : 'bg-gradient-to-br from-red-50 to-orange-50 border-red-100'}`}>
+            <div className={`text-[10px] font-bold uppercase tracking-widest ${alerts.length === 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+              Total Estimated Exposure
+            </div>
+            <div className={`text-3xl font-black mt-1 tabular-nums ${alerts.length === 0 ? 'text-emerald-900' : 'text-red-900'}`}>
+              {alerts.length === 0 ? '$0' : formatUSD(totalExposure)}
+            </div>
+            <div className={`text-xs mt-1 ${alerts.length === 0 ? 'text-emerald-600' : 'text-red-500'}`}>
+              {alerts.length === 0
+                ? 'No active disruptions'
+                : `Across ${alerts.length} active alert${alerts.length === 1 ? '' : 's'}`}
+            </div>
+          </div>
+
+          <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-md">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Suppliers at Risk</div>
+            <div className="text-3xl font-black text-slate-800 mt-1 tabular-nums">
+              {suppliersAtRisk} <span className="text-slate-300 text-2xl">/ {suppliers.length}</span>
+            </div>
+            <div className="text-xs text-slate-400 mt-1">Of monitored portfolio</div>
+          </div>
+
+          <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-md">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Active Alerts</div>
+            <div className="text-3xl font-black text-slate-800 mt-1 tabular-nums">{alerts.length}</div>
+            <div className="text-xs text-slate-400 mt-1">Critical risk events detected</div>
           </div>
         </div>
 
@@ -219,6 +283,21 @@ const SupplyChainDashboard = () => {
                               <span className="text-[10px] font-mono text-slate-400">{alert.time}</span>
                             </div>
                             <h4 className="font-bold text-slate-800 text-sm leading-snug mb-1">{alert.message}</h4>
+
+                            {/* Financial exposure block — the substantive part of the alert */}
+                            {alert.cost_estimate_usd != null && (
+                              <div className="mt-3 p-3 bg-amber-50/70 border border-amber-200 rounded-lg">
+                                <div className="flex justify-between items-center">
+                                  <span className="text-[10px] font-bold uppercase tracking-widest text-amber-700">Est. Exposure</span>
+                                  <span className="text-[10px] font-semibold text-amber-600">{alert.disruption_days}d disruption</span>
+                                </div>
+                                <div className="text-2xl font-black text-amber-900 mt-1 tabular-nums">{formatUSD(alert.cost_estimate_usd)}</div>
+                                <div className="text-[11px] text-amber-700 mt-1">
+                                  {alert.supplier} · {formatUSD(alert.revenue_at_risk_daily)}/day at risk
+                                </div>
+                              </div>
+                            )}
+
                             <div className="flex justify-between items-center mt-3 pt-3 border-t border-slate-50">
                                 <span className="text-xs text-slate-400 italic">Source: {alert.source}</span>
                                 {alert.url && (

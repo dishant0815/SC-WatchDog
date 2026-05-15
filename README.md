@@ -10,12 +10,18 @@ A web app that monitors a portfolio of suppliers for real-world disruption event
 
 - **Supplier portfolio dashboard.** Tracks a configurable list of suppliers across cities and risk categories (Raw Materials, Electronics, Logistics, Mining).
 - **Real-time risk scan.** Hits a Flask backend that queries [NewsAPI](https://newsapi.org/) for recent news per supplier city, then filters headlines against a risk-keyword set (`flood`, `earthquake`, `strike`, `protest`, `fire`, `typhoon`, `cyclone`, `tsunami`).
-- **Threat intelligence panel.** Each matched headline surfaces as a CRITICAL alert with the source link, supplier name, and event type. Affected suppliers in the network view shift from "SECURE" to "THREAT DETECTED."
-- **Resilient fallback.** If the backend is unreachable or the NewsAPI key is missing, the frontend automatically switches to a deterministic simulation mode so the demo never breaks.
+- **Financial impact model.** Every alert is scored against a two-dimensional exposure model: each supplier carries a `revenue_at_risk_daily` value (the procurement throughput that depends on them), and each event type maps to estimated `disruption_days`. The product is the per-alert dollar exposure. The dashboard surfaces a **Total Estimated Exposure** KPI aggregating across all current alerts — the headline number a procurement manager scans first.
+- **Threat intelligence panel.** Each matched headline surfaces as a CRITICAL alert with source link, supplier name, event type, disruption days, and dollar exposure. Affected suppliers in the network view shift from "SECURE" to "THREAT DETECTED."
+- **Resilient fallback.** If the backend is unreachable or the NewsAPI key is missing, the frontend automatically switches to a deterministic simulation mode (with matching cost-model output) so the demo never breaks.
+
+### The cost model — why it's deliberately simple
+
+`cost_estimate_usd = supplier.revenue_at_risk_daily × disruption_days_for_event`
+
+Real cost prediction requires the customer's supplier dependency graph, inventory turnover rates, and contracted SLAs — data only the customer's ERP has. The MVP model demonstrates the mechanism with defensible per-supplier and per-event-type estimates. The production version integrates with the customer's procurement system to replace the hardcoded values with real throughput data.
 
 ## What's coming next
 
-- **Phase 2: Financial impact model.** Each alert will compute estimated revenue exposure based on supplier daily-revenue-at-risk × event-severity-mapped disruption days. The dashboard will show per-alert and aggregate dollar exposure.
 - **Phase 3: Public deployment.** Frontend on Vercel, backend on Render (or Railway). Live URL pinned in this README.
 
 ---

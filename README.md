@@ -2,7 +2,9 @@
 
 A web app that monitors a portfolio of suppliers for real-world disruption events (natural disasters, labor actions, transport stoppages) and surfaces actionable alerts with estimated financial impact to procurement managers.
 
-> **Status:** MVP, deployed to Vercel. Live demo URL: _added once deployment lands._
+**🔗 Live demo:** [sc-watch-dog.vercel.app](https://sc-watch-dog.vercel.app/)
+
+> **Status:** MVP, deployed on Vercel. Click **Initiate Scan** on the live demo to query NewsAPI for current disruption events across the supplier portfolio. If today's news happens to be quiet for those 5 cities, the dashboard shows "Global spectrum clear" — that's not a bug, that's reality. See [Limitations & roadmap](#limitations--roadmap-read-this-before-evaluating-the-demo) below for an honest accounting of what's real and what's illustrative.
 
 ---
 

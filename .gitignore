@@ -1,35 +1,46 @@
-# ===== OS =====
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
 .DS_Store
-Thumbs.db
-
-# ===== Editors =====
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# ===== Secrets =====
-.env
-.env.local
-.env.*.local
 *.pem
-*.key
 
-# ===== Python backend =====
-backend/venv/
-backend/__pycache__/
-backend/**/__pycache__/
-backend/*.pyc
-backend/.pytest_cache/
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
 
-# ===== Node frontend =====
-frontend/node_modules/
-frontend/build/
-frontend/coverage/
-frontend/npm-debug.log*
-frontend/yarn-debug.log*
-frontend/yarn-error.log*
+# env files (can opt-in for committing if needed)
+.env*
+!.env.example
 
-# ===== Logs =====
-*.log
-logs/
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# archived original CRA+Flask implementation (kept locally during port,
+# recoverable from git history pre-Phase-3 — deleted before final push)
+/_archive_cra_flask/

@@ -95,6 +95,81 @@ No separate backend hosting. No CORS to configure. Single source of truth.
 
 ---
 
+## Limitations & roadmap (read this before evaluating the demo)
+
+This is an honest accounting of what the MVP is and isn't, so you can evaluate it for what it actually is.
+
+### What's synthetic (today)
+
+- **Supplier names and locations** are fictional (FabExp Textiles, TechChip SCM, etc.) — they don't correspond to real companies.
+- **`revenue_at_risk_daily` values** ($45K–$180K range) are plausible-sounding estimates I chose, not researched from real procurement data.
+- **`disruption_days_by_event`** (flood = 14, earthquake = 21, etc.) are reasonable ballpark figures, not derived from supply-chain disruption literature.
+
+What **is** real: the math (`cost = revenue × days`), the news pipeline (live NewsAPI queries per supplier city every scan), the keyword matching, and the cost-aggregation logic.
+
+The MVP demonstrates the **mechanism**. A production version replaces the hardcoded values with real procurement-data inputs from the customer's ERP. None of those hardcoded numbers represents a defensible forecast for any specific business — they're illustrative.
+
+### What's static (today) vs. dynamic
+
+| Dimension | State | Notes |
+|---|---|---|
+| News headlines | **Dynamic** | NewsAPI live every `/api/scan` call |
+| Supplier list | Static (in `lib/risk-monitor.ts`) | Edit + redeploy to change |
+| Revenue values | Static | Same |
+| Risk keywords | Static | Same |
+| Event-severity map | Static | Same |
+
+So the news pipeline is fully dynamic; everything else requires a code change today.
+
+### How a real business would use this
+
+Right now, they can't — it's a single-tenant demo. The realistic productization paths:
+
+1. **Self-host fork.** Clone the repo, edit `lib/risk-monitor.ts` with their own suppliers + revenue values, deploy their own Vercel project.
+2. **Multi-tenant SaaS.** Add user accounts (NextAuth), a database (Supabase/Postgres), and a "Manage Suppliers" UI. This is the real product roadmap if you wanted to sell it.
+
+A near-term step toward (2): move the suppliers array out of TypeScript into a JSON file so non-coders can edit a portfolio without touching code.
+
+### Roadmap — what would I build next
+
+**Quick wins (1–3 hrs each):**
+- Move suppliers to `data/suppliers.json` so editing requires no programming.
+- Replace fictional numbers with industry-average figures + cite sources in the README.
+- Severity tiers (low/medium/high) based on `cost_estimate_usd × event_severity`, not a flat HIGH.
+- Filter / sort / search alerts in the dashboard.
+- Vitest unit tests for `analyzeRisks()`.
+
+**Real product features (days each):**
+- Multi-tenant accounts + Supabase-backed supplier portfolios.
+- Add / edit / delete suppliers via UI.
+- Historical alert timeline (persist scans).
+- Email or Slack notifications on threshold breaches.
+- Map view of supplier locations with active-threat overlay.
+- CSV / PDF export for procurement reports.
+
+**Modeling sophistication:**
+- Probabilistic exposure (likely ranges, not point estimates).
+- Supplier dependency graph — downstream effects of upstream disruption.
+- Inventory-buffer awareness (a supplier with 30 days of buffer ≠ one with 5).
+- Recovery-curve modeling instead of binary disruption days.
+
+**AI angle (if relevant to the use case):**
+- LLM-based headline classification instead of naive keyword matching — catches *"monsoon devastates Chennai"* that the keyword filter misses.
+- Source-credibility scoring to discount sensational headlines.
+- Auto-generated mitigation recommendations per alert.
+- Anomaly detection on alert volume.
+
+**Engineering hygiene:**
+- NewsAPI rate-limit handling + result caching (currently every scan hits the API 5× in parallel — fine for demo, lossy for repeat scans).
+- Error monitoring (Sentry or similar) on the deployed instance.
+- Stricter ESLint config + a `pre-push` hook.
+
+### TL;DR for evaluators
+
+This is a working demo of the **mechanism** — supplier portfolio, news ingestion, keyword matching, financial-exposure scoring, dashboard rendering. The inputs (supplier names, revenue figures, disruption-day estimates) are placeholders. The architecture (single Next.js project on Vercel, no separate backend, resilient simulation fallback) is deliberate and production-extensible.
+
+---
+
 ## License
 
 MIT — see [LICENSE](./LICENSE) once added.

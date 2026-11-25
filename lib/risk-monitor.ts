@@ -70,7 +70,49 @@ export const SUPPLIERS: Supplier[] = [
   { id: 5, name: "Midwest Grains",  city: "Chicago",     country: "USA",     category: "Raw Material", revenue_at_risk_daily:  35000 },
 ];
 
+// ============== Headline → risk event matching ==============
+//
+// Each event matches whole words only, with the plural / verb forms a news
+// headline actually uses. Plain substring matching produced false alerts:
+// "ceasefire" and "fired" contain "fire", "strike a deal" contains "strike".
+
+const EVENT_PATTERNS: Record<RiskEvent, RegExp> = {
+  flood: /\b(flood|floods|flooded|flooding|floodwaters?|flash floods?)\b/,
+  earthquake: /\b(earthquakes?|quakes?)\b/,
+  strike: /\b(strikes?|striking|walkouts?)\b/,
+  protest: /\b(protests?|protesters?|protested)\b/,
+  fire: /\b(fires?|wildfires?|blaze|blazes|ablaze)\b/,
+  typhoon: /\b(typhoons?)\b/,
+  cyclone: /\b(cyclones?|cyclonic)\b/,
+  tsunami: /\b(tsunamis?)\b/,
+};
+
+/** Phrases that contain a risk word but don't describe a physical or labor
+ *  disruption. Removed from the headline before matching. */
+const NON_DISRUPTION_PHRASES: RegExp[] = [
+  /\bchicago fire\b/g, // MLS team: the Chicago supplier's city search returns its match reports
+  /\bunder fire\b/g, // "CEO under fire" = criticism
+  /\bfire sale\b/g,
+  /\b(fires?|fired|firing) back\b/g,
+  /\b(opens?|opened) fire\b/g, // shootings: serious, but not a supply disruption this model prices
+  /\bstrikes? (a |an )?(deal|balance|chord|agreement|pact|partnership)\b/g,
+  /\b(air ?strikes?|lightning strikes?|strikes? out|strikeouts?)\b/g,
+  /\bstrikers?\b/g, // football strikers
+  /\bhunger strikes?\b/g,
+];
+
 const RISK_KEYWORDS = Object.keys(DISRUPTION_DAYS_BY_EVENT) as RiskEvent[];
+
+/** Returns the first risk event a headline describes, or null. Checked in the
+ *  order of DISRUPTION_DAYS_BY_EVENT, so each headline yields at most one alert. */
+export function matchRiskEvent(headline: string): RiskEvent | null {
+  let text = headline.toLowerCase();
+  for (const phrase of NON_DISRUPTION_PHRASES) text = text.replace(phrase, " ");
+  for (const risk of RISK_KEYWORDS) {
+    if (EVENT_PATTERNS[risk].test(text)) return risk;
+  }
+  return null;
+}
 
 // ============== Internal: news fetching ==============
 
@@ -133,26 +175,23 @@ export async function analyzeRisks(apiKey?: string): Promise<Alert[]> {
 
   for (const { supplier, newsItems } of perSupplier) {
     for (const news of newsItems) {
-      const title = news.title.toLowerCase();
-      for (const risk of RISK_KEYWORDS) {
-        if (title.includes(risk)) {
-          const disruption_days = DISRUPTION_DAYS_BY_EVENT[risk];
-          const revenue_daily = supplier.revenue_at_risk_daily;
-          alerts.push({
-            severity: "HIGH",
-            supplier: supplier.name,
-            location: supplier.city,
-            event: risk.toUpperCase(),
-            headline: news.title,
-            source: news.source?.name ?? "Unknown",
-            url: news.url ?? "#",
-            revenue_at_risk_daily: revenue_daily,
-            disruption_days,
-            cost_estimate_usd: revenue_daily * disruption_days,
-          });
-          break; // one risk match per headline is enough
-        }
-      }
+      if (!news.title) continue;
+      const risk = matchRiskEvent(news.title);
+      if (!risk) continue;
+      const disruption_days = DISRUPTION_DAYS_BY_EVENT[risk];
+      const revenue_daily = supplier.revenue_at_risk_daily;
+      alerts.push({
+        severity: "HIGH",
+        supplier: supplier.name,
+        location: supplier.city,
+        event: risk.toUpperCase(),
+        headline: news.title,
+        source: news.source?.name ?? "Unknown",
+        url: news.url ?? "#",
+        revenue_at_risk_daily: revenue_daily,
+        disruption_days,
+        cost_estimate_usd: revenue_daily * disruption_days,
+      });
     }
   }
 

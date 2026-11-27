@@ -1,10 +1,16 @@
 # SC WatchDog — Supply Chain Risk Intelligence
 
+[![CI](https://github.com/dishant0815/SC-WatchDog/actions/workflows/ci.yml/badge.svg)](https://github.com/dishant0815/SC-WatchDog/actions/workflows/ci.yml)
+
 A web app that monitors a portfolio of suppliers for real-world disruption events (natural disasters, labor actions, transport stoppages) and surfaces actionable alerts with estimated financial impact to procurement managers.
 
 **🔗 Live demo:** [sc-watch-dog.vercel.app](https://sc-watch-dog.vercel.app/) · [ROADMAP.md](./ROADMAP.md) · [CHANGELOG.md](./CHANGELOG.md)
 
 > **Portfolio project on mock/public data.** Suppliers and revenue figures are fictional; headlines come from the public NewsAPI feed. There are no real customers or production users.
+
+![SC WatchDog dashboard after a scan in mock mode: two suppliers flagged, $1.3M total estimated exposure](./docs/mock-scan.jpg)
+
+*Screenshot from a local run in mock mode (no NewsAPI key): the Chennai flood and Hamburg port strike headlines are the built-in mock feed, and each alert shows the supplier's daily revenue at risk × the event's estimated disruption days.*
 
 > **Status:** MVP, deployed on Vercel. Click **Initiate Scan** on the live demo to query NewsAPI for current disruption events across the supplier portfolio. If today's news happens to be quiet for those 5 cities, the dashboard shows "Global spectrum clear" — that's not a bug, that's reality. See [Limitations & roadmap](#limitations--roadmap-read-this-before-evaluating-the-demo) below for an honest accounting of what's real and what's illustrative.
 
@@ -89,6 +95,8 @@ npm run dev
 npm test     # unit tests (headline matching + cost model)
 npm run lint
 ```
+
+Every push to `main` runs [`.github/workflows/ci.yml`](./.github/workflows/ci.yml): lint, unit tests and a production build.
 
 Click **Initiate Scan** in the dashboard — the page calls `/api/scan`, which queries NewsAPI for each supplier's city (or returns mock data), filters by risk keywords, computes financial exposure, and returns the alerts. If anything fails, a client-side simulation kicks in so the demo always works.
 

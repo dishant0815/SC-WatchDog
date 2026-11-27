@@ -4,14 +4,13 @@ Each item names the user problem it solves. The user is a procurement or supply-
 
 ## Now
 
-- **README screenshot + CI on every push.** *Problem:* a reviewer can't see the dashboard without clicking through, and nothing stops a matching regression from shipping. Add a screenshot of a mock scan and a GitHub Actions workflow running lint, build and tests.
+- **Severity tiers from exposure.** *Problem:* every alert is "HIGH", so a $35K protest and a $3.8M earthquake look equally urgent. Tier alerts by `cost_estimate_usd`.
 
 ## Next
 
-1. **Severity tiers from exposure.** *Problem:* every alert is "HIGH", so a $35K protest and a $3.8M earthquake look equally urgent. Tier alerts by `cost_estimate_usd`.
-2. **Suppliers in `data/suppliers.json`.** *Problem:* changing the portfolio means editing TypeScript; a non-engineer can't do it.
-3. **Filter / sort / search alerts.** *Problem:* on a busy news day the manager has to scan every card to find the largest exposure.
-4. **Cache NewsAPI results.** *Problem:* each scan makes 5 parallel calls, so repeat scans burn the free-tier quota for no new information.
+1. **Suppliers in `data/suppliers.json`.** *Problem:* changing the portfolio means editing TypeScript; a non-engineer can't do it.
+2. **Filter / sort / search alerts.** *Problem:* on a busy news day the manager has to scan every card to find the largest exposure.
+3. **Cache NewsAPI results.** *Problem:* each scan makes 5 parallel calls, so repeat scans burn the free-tier quota for no new information.
 
 ## Later
 

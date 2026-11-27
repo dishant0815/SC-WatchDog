@@ -2,6 +2,12 @@
 
 Notable changes to SC WatchDog. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 2026-11-27
+
+### Added
+- GitHub Actions CI on every push and pull request: lint, unit tests and a production build.
+- README screenshot of a mock-mode scan (two alerts, $1.3M total estimated exposure), so reviewers can see the dashboard without opening the live demo.
+
 ## 2026-11-25
 
 ### Fixed

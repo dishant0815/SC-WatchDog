@@ -140,40 +140,59 @@ function mockNewsForCity(city: string): NewsItem[] {
   return [];
 }
 
-async function fetchRealNewsForCity(city: string, apiKey: string): Promise<NewsItem[]> {
+/** Returns the city's articles, or null when the feed couldn't be read, so a
+ *  failed lookup is never mistaken for "no disruptions". */
+async function fetchRealNewsForCity(city: string, apiKey: string): Promise<NewsItem[] | null> {
   const url = `https://newsapi.org/v2/everything?q=${encodeURIComponent(city)}&apiKey=${apiKey}&sortBy=publishedAt&pageSize=20`;
   try {
     const res = await fetch(url, { cache: "no-store" });
     if (!res.ok) {
       console.error(`[risk-monitor] NewsAPI ${res.status} for ${city}`);
-      return [];
+      return null;
     }
     const data = await res.json();
     if (data?.status === "ok") return data.articles ?? [];
-    return [];
+    return null;
   } catch (e) {
     console.error(`[risk-monitor] news fetch failed for ${city}:`, e);
-    return [];
+    return null;
   }
 }
 
 // ============== Public: analyze ==============
 
-export async function analyzeRisks(apiKey?: string): Promise<Alert[]> {
+export interface ScanResult {
+  alerts: Alert[];
+  /** Supplier cities whose news feed couldn't be read this scan. Their
+   *  suppliers were NOT checked and must not be shown as secure. */
+  unchecked_cities: string[];
+}
+
+type FetchNews = (city: string, apiKey: string) => Promise<NewsItem[] | null>;
+
+export async function scanSuppliers(
+  apiKey?: string,
+  fetchNews: FetchNews = fetchRealNewsForCity
+): Promise<ScanResult> {
   const mockMode = !apiKey;
   const alerts: Alert[] = [];
+  const unchecked_cities: string[] = [];
 
   // Run all supplier-city fetches in parallel — much faster than serial.
   const perSupplier = await Promise.all(
     SUPPLIERS.map(async (supplier) => {
       const newsItems = mockMode
         ? mockNewsForCity(supplier.city)
-        : await fetchRealNewsForCity(supplier.city, apiKey!);
+        : await fetchNews(supplier.city, apiKey!);
       return { supplier, newsItems };
     })
   );
 
   for (const { supplier, newsItems } of perSupplier) {
+    if (newsItems === null) {
+      unchecked_cities.push(supplier.city);
+      continue;
+    }
     for (const news of newsItems) {
       if (!news.title) continue;
       const risk = matchRiskEvent(news.title);
@@ -195,5 +214,10 @@ export async function analyzeRisks(apiKey?: string): Promise<Alert[]> {
     }
   }
 
-  return alerts;
+  return { alerts, unchecked_cities };
+}
+
+/** Alerts only — kept for callers that don't need feed status. */
+export async function analyzeRisks(apiKey?: string): Promise<Alert[]> {
+  return (await scanSuppliers(apiKey)).alerts;
 }

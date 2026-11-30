@@ -22,7 +22,8 @@ A web app that monitors a portfolio of suppliers for real-world disruption event
 - **Real-time risk scan.** Hits a Next.js API route (`/api/scan`) that queries [NewsAPI](https://newsapi.org/) for recent news per supplier city, then matches each headline to one of eight disruption events (`flood`, `earthquake`, `strike`, `protest`, `fire`, `typhoon`, `cyclone`, `tsunami`). Matching is whole-word, covers the forms headlines use (*flooding*, *quake*, *wildfires*, *walkouts*), and ignores look-alikes that aren't disruptions (*ceasefire*, *Chicago Fire* match reports, *strikes a deal*, *under fire*). The cases are unit-tested in `lib/__tests__/risk-monitor.test.ts`.
 - **Financial impact model.** Every alert is scored against a two-dimensional exposure model — each supplier carries a `revenue_at_risk_daily` value, and each event type maps to estimated `disruption_days`. The product is the per-alert dollar exposure. The dashboard surfaces a **Total Estimated Exposure** KPI aggregating across all current alerts.
 - **Threat intelligence panel.** Each matched headline surfaces as a CRITICAL alert with source link, supplier name, event type, disruption days, and dollar exposure. Affected suppliers shift from "SECURE" to "THREAT DETECTED" in the supplier network view.
-- **Resilient fallback.** If the API route is unreachable or the NewsAPI key is missing, the dashboard automatically switches to a client-side simulation (with matching cost-model output) so the demo never breaks.
+- **Honest scan states.** Before the first scan, suppliers read *NOT SCANNED* (not "secure") and the alert panel says no scan has run. While scanning, the panel says so. In live mode, if a city's news feed can't be read, that supplier is marked *NOT CHECKED* and a banner says the results are incomplete, so a failed lookup is never shown as "no disruptions".
+- **Mock mode and fallback.** Without a `NEWSAPI_KEY`, `/api/scan` returns built-in mock headlines, so the demo always works. If the API route itself fails, the dashboard shows one simulated example alert, labelled *SCAN FAILED · SIMULATED EXAMPLE*, with every other supplier left as *NOT SCANNED*.
 
 ### The cost model — deliberately simple
 
@@ -98,7 +99,7 @@ npm run lint
 
 Every push to `main` runs [`.github/workflows/ci.yml`](./.github/workflows/ci.yml): lint, unit tests and a production build.
 
-Click **Initiate Scan** in the dashboard — the page calls `/api/scan`, which queries NewsAPI for each supplier's city (or returns mock data), filters by risk keywords, computes financial exposure, and returns the alerts. If anything fails, a client-side simulation kicks in so the demo always works.
+Click **Initiate Scan** in the dashboard — the page calls `/api/scan`, which queries NewsAPI for each supplier's city (or returns mock data), filters by risk keywords, computes financial exposure, and returns the alerts. If a city's feed fails, that supplier is shown as *NOT CHECKED*; if the whole route fails, the dashboard shows a clearly labelled simulated example.
 
 ---
 

@@ -4,14 +4,14 @@
 // dashboard component (app/page.tsx) is unaware of the runtime change.
 
 import { NextResponse } from "next/server";
-import { analyzeRisks, SUPPLIERS } from "@/lib/risk-monitor";
+import { scanSuppliers, SUPPLIERS } from "@/lib/risk-monitor";
 
 // Disable static optimization — we always want a fresh scan per request.
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   const apiKey = process.env.NEWSAPI_KEY?.trim();
-  const alerts = await analyzeRisks(apiKey);
+  const { alerts, unchecked_cities } = await scanSuppliers(apiKey);
 
   return NextResponse.json({
     status: "success",
@@ -19,5 +19,6 @@ export async function GET() {
     mock_mode: !apiKey,
     suppliers: SUPPLIERS,
     alerts,
+    unchecked_cities,
   });
 }

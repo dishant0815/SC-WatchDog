@@ -2,6 +2,17 @@
 
 Notable changes to SC WatchDog. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 2026-11-30
+
+### Fixed
+- A failed news lookup looked like a clean result. In live mode, a NewsAPI error or timeout for a city returned no headlines, so that supplier showed *SECURE*. The scan now reports which cities couldn't be checked (`unchecked_cities` in the `/api/scan` response); those suppliers show *NOT CHECKED* and a banner says the results are incomplete, with a *Scan again* button.
+- Before the first scan, every supplier read *SECURE* and the alert panel said "Global spectrum clear · Monitoring 24/7 news channels", though nothing had been checked and nothing runs in the background. Suppliers now read *NOT SCANNED* and the panel says no scan has run yet.
+- During a scan the alert panel showed the "clear" state; it now shows a scanning state.
+- When the scan route failed, the simulated fallback alert linked to google.com, said "Just now", and left the other four suppliers marked *SECURE*. It is now labelled as a simulated example everywhere, has no source link, and the other suppliers stay *NOT SCANNED*.
+
+### Added
+- 3 unit tests for feed failures (30 in total).
+
 ## 2026-11-27
 
 ### Added

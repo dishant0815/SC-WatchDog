@@ -30,7 +30,8 @@ interface SupplierUI {
   city: string;
   country: string;
   type: string;
-  status: "ok" | "danger";
+  /** pending = not scanned yet; unchecked = its news feed failed this scan. */
+  status: "pending" | "ok" | "danger" | "unchecked";
 }
 
 interface AlertUI {
@@ -53,6 +54,8 @@ interface ScanResponse {
   timestamp: string;
   mock_mode: boolean;
   alerts: RiskAlert[];
+  /** Cities whose news feed couldn't be read (live mode only). */
+  unchecked_cities?: string[];
 }
 
 // ============== Helpers ==============
@@ -74,13 +77,15 @@ export default function Page() {
   const [lastUpdated, setLastUpdated] = useState<string>("System Standby");
   const [scanning, setScanning] = useState(false);
   const [useSimulation, setUseSimulation] = useState(false);
+  const [hasScanned, setHasScanned] = useState(false);
+  const [uncheckedCities, setUncheckedCities] = useState<string[]>([]);
 
   const [suppliers, setSuppliers] = useState<SupplierUI[]>([
-    { id: 1, name: "FabExp Textiles", city: "Chennai",     country: "India",   type: "Raw Materials", status: "ok" },
-    { id: 2, name: "TechChip SCM",    city: "Taipei",      country: "Taiwan",  type: "Electronics",   status: "ok" },
-    { id: 3, name: "GreenLogistics",  city: "Hamburg",     country: "Germany", type: "Logistics",     status: "ok" },
-    { id: 4, name: "PureLithium",     city: "Antofagasta", country: "Chile",   type: "Mining",        status: "ok" },
-    { id: 5, name: "Midwest Grains",  city: "Chicago",     country: "USA",     type: "Raw Materials", status: "ok" },
+    { id: 1, name: "FabExp Textiles", city: "Chennai",     country: "India",   type: "Raw Materials", status: "pending" },
+    { id: 2, name: "TechChip SCM",    city: "Taipei",      country: "Taiwan",  type: "Electronics",   status: "pending" },
+    { id: 3, name: "GreenLogistics",  city: "Hamburg",     country: "Germany", type: "Logistics",     status: "pending" },
+    { id: 4, name: "PureLithium",     city: "Antofagasta", country: "Chile",   type: "Mining",        status: "pending" },
+    { id: 5, name: "Midwest Grains",  city: "Chicago",     country: "USA",     type: "Raw Materials", status: "pending" },
   ]);
 
   const [alerts, setAlerts] = useState<AlertUI[]>([]);
@@ -89,8 +94,8 @@ export default function Page() {
   const runRiskScan = async () => {
     setScanning(true);
     setAlerts([]);
+    setUncheckedCities([]);
     const cleanSuppliers: SupplierUI[] = suppliers.map((s) => ({ ...s, status: "ok" }));
-    setSuppliers(cleanSuppliers);
 
     try {
       // Relative URL — same Vercel project, no CORS.
@@ -99,7 +104,11 @@ export default function Page() {
       const data: ScanResponse = await response.json();
 
       const newAlerts: AlertUI[] = [];
-      const updatedSuppliers = [...cleanSuppliers];
+      const unchecked = data.unchecked_cities ?? [];
+      // A supplier whose feed failed was not checked; never show it as secure.
+      const updatedSuppliers: SupplierUI[] = cleanSuppliers.map((s) =>
+        unchecked.includes(s.city) ? { ...s, status: "unchecked" } : s
+      );
 
       data.alerts.forEach((risk, index) => {
         newAlerts.push({
@@ -123,6 +132,7 @@ export default function Page() {
 
       setSuppliers(updatedSuppliers);
       setAlerts(newAlerts);
+      setUncheckedCities(unchecked);
       setUseSimulation(false);
     } catch (error) {
       console.warn("API failed, using client-side simulation:", error);
@@ -130,39 +140,40 @@ export default function Page() {
       runSimulationFallback(cleanSuppliers);
     } finally {
       setLastUpdated(new Date().toLocaleTimeString());
+      setHasScanned(true);
       setScanning(false);
     }
   };
 
   // Fallback if the /api/scan route is broken (shouldn't happen, but keeps the
-  // dashboard demoable on any failure mode).
+  // dashboard demoable on any failure mode). The alert is labelled as
+  // simulated everywhere it appears and links nowhere.
   const runSimulationFallback = (cleanSuppliers: SupplierUI[]) => {
-    setTimeout(() => {
-      const newSuppliers = [...cleanSuppliers];
-      const newAlerts: AlertUI[] = [];
-      const chennai = newSuppliers.find((s) => s.city === "Chennai");
-      if (chennai) {
-        chennai.status = "danger";
-        const sim_revenue_daily = 45000;
-        const sim_disruption_days = 14;
-        newAlerts.push({
-          id: 1,
-          level: "CRITICAL",
-          type: "FLOOD",
-          message: "Heavy flooding reported in Chennai industrial corridor",
-          source: "Simulated News Source",
-          url: "https://google.com",
-          time: "Just now",
-          supplier: "FabExp Textiles",
-          location: "Chennai",
-          cost_estimate_usd: sim_revenue_daily * sim_disruption_days,
-          disruption_days: sim_disruption_days,
-          revenue_at_risk_daily: sim_revenue_daily,
-        });
-      }
-      setSuppliers(newSuppliers);
-      setAlerts(newAlerts);
-    }, 1200);
+    // Nothing was actually checked, so no supplier may read as secure.
+    const newSuppliers: SupplierUI[] = cleanSuppliers.map((s) => ({ ...s, status: "pending" }));
+    const newAlerts: AlertUI[] = [];
+    const chennai = newSuppliers.find((s) => s.city === "Chennai");
+    if (chennai) {
+      chennai.status = "danger";
+      const sim_revenue_daily = 45000;
+      const sim_disruption_days = 14;
+      newAlerts.push({
+        id: 1,
+        level: "CRITICAL",
+        type: "FLOOD",
+        message: "Heavy flooding reported in Chennai industrial corridor",
+        source: "Simulated example (scan failed)",
+        url: "",
+        time: "Simulated",
+        supplier: "FabExp Textiles",
+        location: "Chennai",
+        cost_estimate_usd: sim_revenue_daily * sim_disruption_days,
+        disruption_days: sim_disruption_days,
+        revenue_at_risk_daily: sim_revenue_daily,
+      });
+    }
+    setSuppliers(newSuppliers);
+    setAlerts(newAlerts);
   };
 
   // ----- Styling helpers -----
@@ -228,12 +239,15 @@ export default function Page() {
             <div className="flex items-center gap-2 px-4 py-2 bg-white rounded-xl border border-slate-200 shadow-sm">
               <div className={cx("w-2 h-2 rounded-full", scanning ? "bg-indigo-500 animate-pulse" : "bg-slate-300")} />
               <span className="text-sm font-semibold text-slate-500">
-                {scanning ? "SCANNING GLOBAL FEEDS..." : "MONITORING ACTIVE"}
+                {scanning ? "SCANNING SUPPLIER FEEDS..." : useSimulation ? "SCAN FAILED" : hasScanned ? "SCAN COMPLETE" : "READY TO SCAN"}
               </span>
             </div>
             {useSimulation && (
-              <span className="text-xs font-bold text-amber-600 bg-amber-50 px-3 py-1.5 rounded-lg border border-amber-200 flex items-center gap-1">
-                <ServerCrash className="w-3 h-3" /> SIMULATION MODE
+              <span
+                className="text-xs font-bold text-amber-600 bg-amber-50 px-3 py-1.5 rounded-lg border border-amber-200 flex items-center gap-1"
+                title="The scan service didn't respond, so the alert shown is a simulated example, not news."
+              >
+                <ServerCrash className="w-3 h-3" /> SCAN FAILED · SIMULATED EXAMPLE
               </span>
             )}
           </div>
@@ -256,6 +270,24 @@ export default function Page() {
           </div>
         </div>
 
+        {uncheckedCities.length > 0 && (
+          <div
+            role="status"
+            className="mb-8 -mt-4 flex items-start gap-3 p-4 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-sm"
+          >
+            <ServerCrash className="w-4 h-4 mt-0.5 shrink-0" />
+            <div>
+              <span className="font-bold">Results incomplete.</span> The news feed for{" "}
+              {uncheckedCities.join(", ")} couldn&apos;t be read, so{" "}
+              {uncheckedCities.length === 1 ? "that supplier was" : "those suppliers were"} not
+              checked. Exposure below excludes them.{" "}
+              <button onClick={runRiskScan} disabled={scanning} className="font-bold underline disabled:opacity-50">
+                Scan again
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Financial impact KPI row */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
           <div
@@ -273,9 +305,11 @@ export default function Page() {
               {alerts.length === 0 ? "$0" : formatUSD(totalExposure)}
             </div>
             <div className={cx("text-xs mt-1", alerts.length === 0 ? "text-emerald-600" : "text-red-500")}>
-              {alerts.length === 0
-                ? "No active disruptions"
-                : `Across ${alerts.length} active alert${alerts.length === 1 ? "" : "s"}`}
+              {alerts.length > 0
+                ? `Across ${alerts.length} active alert${alerts.length === 1 ? "" : "s"}`
+                : hasScanned
+                ? "No disruptions found in the last scan"
+                : "Run a scan to estimate exposure"}
             </div>
           </div>
 
@@ -314,9 +348,17 @@ export default function Page() {
                         </p>
                       </div>
                     </div>
-                    {s.status !== "ok" ? (
+                    {s.status === "danger" ? (
                       <span className="flex items-center gap-1.5 text-xs font-bold text-red-600 bg-red-50 border border-red-100 px-3 py-1.5 rounded-full animate-pulse shadow-sm">
                         <AlertTriangle className="w-3 h-3" /> THREAT DETECTED
+                      </span>
+                    ) : s.status === "unchecked" ? (
+                      <span className="flex items-center gap-1.5 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-full shadow-sm">
+                        <ServerCrash className="w-3 h-3" /> NOT CHECKED
+                      </span>
+                    ) : s.status === "pending" ? (
+                      <span className="flex items-center gap-1.5 text-xs font-bold text-slate-500 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-full">
+                        NOT SCANNED
                       </span>
                     ) : (
                       <span className="flex items-center gap-1.5 text-xs font-bold text-emerald-600 bg-emerald-50 border border-emerald-100 px-3 py-1.5 rounded-full shadow-sm">
@@ -337,11 +379,31 @@ export default function Page() {
               </h2>
 
               <div className="flex-grow">
-                {alerts.length === 0 ? (
-                  <div className="h-full flex flex-col items-center justify-center text-slate-400 py-12 border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/50">
+                {scanning ? (
+                  <div className="h-full flex flex-col items-center justify-center text-slate-400 py-12 border-2 border-dashed border-indigo-100 rounded-xl bg-indigo-50/30">
+                    <RefreshCw className="w-10 h-10 mb-3 text-indigo-400 animate-spin" />
+                    <p className="font-semibold text-slate-500">Checking news for {suppliers.length} supplier cities…</p>
+                  </div>
+                ) : alerts.length === 0 ? (
+                  <div className="h-full flex flex-col items-center justify-center text-center text-slate-400 py-12 px-4 border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/50">
                     <CheckCircle className="w-12 h-12 mb-3 opacity-20 text-indigo-500" />
-                    <p className="font-semibold text-slate-500">Global spectrum clear</p>
-                    <p className="text-xs opacity-60">Monitoring 24/7 news channels...</p>
+                    {hasScanned ? (
+                      <>
+                        <p className="font-semibold text-slate-500">No disruptions found</p>
+                        <p className="text-xs opacity-80">
+                          {uncheckedCities.length > 0
+                            ? `${suppliers.length - uncheckedCities.length} of ${suppliers.length} supplier feeds checked at ${lastUpdated}.`
+                            : `All ${suppliers.length} supplier feeds checked at ${lastUpdated}.`}
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="font-semibold text-slate-500">No scan yet</p>
+                        <p className="text-xs opacity-80">
+                          Press Initiate Scan to check recent news for your {suppliers.length} suppliers.
+                        </p>
+                      </>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-3">

@@ -3,6 +3,7 @@ import {
   analyzeRisks,
   DISRUPTION_DAYS_BY_EVENT,
   matchRiskEvent,
+  scanSuppliers,
   SUPPLIERS,
 } from "../risk-monitor";
 
@@ -71,5 +72,30 @@ describe("analyzeRisks (mock mode, no API key)", () => {
     for (const a of await analyzeRisks(undefined)) {
       expect(cities.has(a.location)).toBe(true);
     }
+  });
+});
+
+describe("scanSuppliers (live mode with a stubbed news feed)", () => {
+  it("reports cities whose feed failed instead of treating them as clear", async () => {
+    const fetchNews = async (city: string) => {
+      if (city === "Taipei" || city === "Hamburg") return null; // feed error
+      if (city === "Chennai") {
+        return [{ title: "Flooding shuts Chennai industrial estate", source: { name: "Wire" }, url: "https://example.com/a" }];
+      }
+      return [];
+    };
+    const { alerts, unchecked_cities } = await scanSuppliers("test-key", fetchNews);
+    expect(unchecked_cities).toEqual(["Taipei", "Hamburg"]);
+    expect(alerts.map((a) => a.location)).toEqual(["Chennai"]);
+  });
+
+  it("returns no unchecked cities when every feed responds", async () => {
+    const { unchecked_cities } = await scanSuppliers("test-key", async () => []);
+    expect(unchecked_cities).toEqual([]);
+  });
+
+  it("never reports unchecked cities in mock mode", async () => {
+    const { unchecked_cities } = await scanSuppliers(undefined);
+    expect(unchecked_cities).toEqual([]);
   });
 });
